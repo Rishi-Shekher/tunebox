@@ -308,10 +308,11 @@ code{background:var(--bg);padding:2px 6px;border-radius:6px;overflow-wrap:anywhe
  <button class="item" data-act="play">__PLAY__ Play now</button>
  <button class="item" data-act="next">__NEXT1__ Play next</button>
  <button class="item" data-act="queue">__QUEUE__ Add to queue</button>
+ <button class="item" data-act="unq" id="shunq">__CLOSE__ Remove from queue</button>
  <button class="item" data-act="fav"><span id="shfavic"></span><span id="shfav">Add to favourites</span></button>
  <button class="item" data-act="rename">__EDIT__ Rename</button>
  <div id="renbox" hidden><input type="text" id="renin" aria-label="New name"><div class="row2"><button class="btn pri" id="rensave">Save name</button></div></div>
- <button class="item danger" data-act="del">__TRASH__ <span id="shdel">Hide from library</span></button>
+ <button class="item danger" data-act="del">__TRASH__ <span style="display:flex;flex-direction:column"><span id="shdel">Remove song</span><small id="shdelhint" style="color:var(--mute);font-size:12px;white-space:normal"></small></span></button>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -320,7 +321,7 @@ code{background:var(--bg);padding:2px 6px;border-radius:6px;overflow-wrap:anywhe
 {
 /* fill icon placeholders */
 const ic=n=>`<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
-{const map={LIB:'lib',ADD:'add',PHONE:'phone',SHUF:'shuffle',PLAY:'play',SEARCH:'search',PREV:'prev',NEXT:'next',REP:'repeat',VOL:'vol',QUEUE:'queue',DOWN:'down',NEXT1:'next1',EDIT:'edit',TRASH:'trash'};
+{const map={LIB:'lib',ADD:'add',PHONE:'phone',SHUF:'shuffle',PLAY:'play',SEARCH:'search',PREV:'prev',NEXT:'next',REP:'repeat',VOL:'vol',QUEUE:'queue',DOWN:'down',NEXT1:'next1',EDIT:'edit',TRASH:'trash',CLOSE:'close'};
  const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,{acceptNode:n=>/^(SCRIPT|STYLE)$/.test(n.parentNode.nodeName)?2:1});const hits=[];while(w.nextNode())if(/__[A-Z0-9]+__/.test(w.currentNode.nodeValue))hits.push(w.currentNode);
  for(const t of hits){const span=document.createElement('span');span.style.display='contents';span.innerHTML=t.nodeValue.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])).replace(/__([A-Z0-9]+)__/g,(m,k)=>map[k]?ic(map[k]):m);t.replaceWith(span)}}
 
@@ -403,11 +404,13 @@ function renderSrc(){const box=$('#srcbox');
  if(!src){box.innerHTML=form();bindForm();return}
  const errs={key:'This key doesn’t work. It may have expired or been deleted. Make a new one and connect again.',missing:'Can’t find that repo, or the key isn’t allowed to read it. Check the name and the key’s repository access.',limit:'GitHub’s hourly limit was reached. Try again in a little while.',http:'Couldn’t reach GitHub. Check your internet connection.'};
  if(repoState==='error'&&(repoErr==='key'||repoErr==='missing')){box.innerHTML=form(`<p class="bad" style="margin-top:0">${errs[repoErr]}</p>`);bindForm();return}
- const n=lib.filter(x=>x.type==='repo').length;
+ const n=lib.filter(x=>x.type==='repo').length,hid=LS.get('hidden',[]);
  const status=repoState==='loading'?'Checking for songs…':repoState==='error'?`<span class="bad">${errs[repoErr]||errs.http}</span>`:`<span class="ok">Connected</span> · ${n} song${n===1?'':'s'}, streamed from GitHub`;
  box.innerHTML=`<p style="margin-top:0"><b style="color:var(--ink)">${esc(src.repo)}</b><br>${status}</p><p>Songs aren’t saved on this device. Each one streams when it plays. New songs you push to the repo’s <code>songs</code> folder show up the next time you open TuneBox.</p>
+  ${hid.length?`<p>${hid.length} removed song${hid.length>1?'s':''} hidden on this device. <button class="btn" id="srcrestore" style="margin-top:6px">Bring back removed songs</button></p>`:''}
   <div class="row2"><button class="btn" id="srcref">Check for new songs</button><button class="btn" id="srcoff">Disconnect this device</button></div>`;
  $('#srcref').onclick=loadRepo;
+ if($('#srcrestore'))$('#srcrestore').onclick=()=>{LS.set('hidden',[]);toast('Bringing your songs back…');loadRepo()};
  let arm=false;$('#srcoff').onclick=e=>{if(!arm){arm=true;e.target.textContent='Tap again to disconnect';return}
   keepOnly([]);const ids=new Set(lib.filter(x=>x.type==='repo').map(x=>x.id));if(active==='file')stopAll();
   const cur=queue[qpos];lib=lib.filter(x=>!ids.has(x.id));queue=queue.filter(q=>!ids.has(q.item));qpos=cur&&!ids.has(cur.item)?queue.indexOf(cur):-1;
@@ -561,18 +564,19 @@ let sheetId=null,delArm=false;
 function openSheet(id){const x=item(id);if(!x)return;sheetId=id;delArm=false;
  $('#shhead').innerHTML=cover(x)+`<div class="t"><b>${esc(x.title)}</b><small>${esc(sub(x))}</small></div>`;
  $('#shfav').textContent=x.fav?'Remove from favourites':'Add to favourites';$('#shfavic').innerHTML=ic(x.fav?'heart':'heart0');
- $('#shdel').textContent=item(id).type==='repo'?'Hide on this device':'Remove from library';$('#renbox').hidden=true;openOv('sheet')}
+ $('#shdel').textContent='Remove song';$('#shdelhint').textContent=x.type==='repo'?'From your music on this device. The file stays in your repo.':'From your music on this device.';$('#shunq').hidden=!queue.some((q,i)=>i>qpos&&q.item===id);$('#renbox').hidden=true;openOv('sheet')}
 function removeItem(id){const it=item(id);if(!it)return;const cur=queue[qpos],before=queue.slice(0,Math.max(qpos+1,0)).filter(q=>q.item!==id).length;
  lib=lib.filter(x=>x.id!==id);queue=queue.filter(q=>q.item!==id);
  if(it.type==='repo'){const h=LS.get('hidden',[]);h.push(it.path);LS.set('hidden',h)}
- if(cur&&cur.item===id){stopAll();qpos=before-1}else qpos=cur?queue.indexOf(cur):-1;save();renderAll();toast('Removed')}
+ if(cur&&cur.item===id){stopAll();qpos=before-1}else qpos=cur?queue.indexOf(cur):-1;save();renderAll();renderSrc();toast(it.type==='repo'?'Removed. To bring it back: Add music → Your songs.':'Removed')}
 $('#sheet').onclick=e=>{const b=e.target.closest('[data-act]');if(!b)return;const id=sheetId,x=item(id);if(!x)return;const a=b.dataset.act;
  if(a==='play'){closeOv();queue.splice(qpos+1,0,{qid:uid(),item:id,n:-(++seq),ctx:false});playAt(qpos+1)}
  else if(a==='next'){closeOv();enqueue(id,true)}
  else if(a==='queue'){closeOv();enqueue(id,false)}
  else if(a==='fav'){x.fav=!x.fav;save();renderAll();closeOv();toast(x.fav?'Added to favourites':'Removed from favourites')}
  else if(a==='rename'){$('#renbox').hidden=false;$('#renin').value=x.title;$('#renin').focus()}
- else if(a==='del'){if(!delArm){delArm=true;$('#shdel').textContent='Tap again to confirm';return}closeOv();removeItem(id)}};
+ else if(a==='unq'){closeOv();const n=queue.filter((q,i)=>i>qpos&&q.item===id).length;queue=queue.filter((q,i)=>!(i>qpos&&q.item===id));save();renderAll();toast(n>1?`Removed ${n} times from the queue`:'Removed from the queue')}
+ else if(a==='del'){if(!delArm){delArm=true;$('#shdel').textContent='Tap again to remove';return}closeOv();removeItem(id)}};
 $('#rensave').onclick=()=>{const x=item(sheetId),v=$('#renin').value.trim();if(x&&v){x.title=v;x.renamed=true;save();renderAll()}closeOv()};
 $('#renin').onkeydown=e=>{if(e.key==='Enter')$('#rensave').click()};
 
