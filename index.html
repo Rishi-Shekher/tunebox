@@ -72,7 +72,7 @@ h2{font-size:18px;margin:0 0 10px}
 .ib.tog{color:var(--mute)}.ib.tog.on{color:var(--acc)}
 .heart.on{color:var(--acc)}
 .card{background:var(--bg2);border-radius:16px;padding:16px;margin:0 0 14px}
-input[type=text],input[type=search],textarea,select{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px 13px;width:100%;font-size:16px}
+input[type=text],input[type=search],input[type=password],textarea,select{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px 13px;width:100%;font-size:16px}
 textarea{min-height:86px;resize:vertical}
 .row2{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.row2>input{flex:1 1 200px}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;margin:0;background:transparent;padding:0;border:0;--p:0%;cursor:pointer}
@@ -153,19 +153,19 @@ body:not(.playing) .eq i{animation-play-state:paused}
     <h2>Search YouTube</h2>
     <form class="row2" id="sform" style="margin-top:0"><input type="search" id="sq" placeholder="Song or artist" aria-label="Song or artist"><button class="btn pri">Search</button></form>
     <p class="sub" id="keynote"></p>
-    <details><summary class="sub" style="cursor:pointer">Search inside TuneBox (free API key)</summary>
-     <p class="sub">Paste a free YouTube Data API key from console.cloud.google.com and results show up right here.</p>
+    <details><summary class="sub" style="cursor:pointer">Search here instead</summary>
+     <p class="sub">Add a free YouTube API key from console.cloud.google.com.</p>
      <div class="row2"><input type="text" id="key" placeholder="API key" aria-label="API key"><button class="btn" id="savekey">Save</button></div>
     </details>
     <ul id="res" style="margin-top:8px"></ul>
    </div>
    <div class="card" id="devcard">
-    <h2>Set up your phone or another computer</h2>
+    <h2>Set up your phone</h2>
     <div id="devbox" class="sub"></div>
    </div>
    <div class="card">
-    <h2>Back up your list</h2>
-    <p class="sub" style="margin-top:0">Saves your favourites, renamed songs and YouTube songs as a small file. Load it on another device to copy them over. Not the music itself.</p>
+    <h2>Backup</h2>
+    <p class="sub" style="margin-top:0">Copy your favourites and song names to another device.</p>
     <div class="row2"><button class="btn" id="export">Save backup</button><label class="btn">Load backup<input type="file" id="import" accept=".json,application/json" hidden></label></div>
    </div>
   </section>
@@ -279,7 +279,7 @@ body:not(.playing) .eq i{animation-play-state:paused}
 ol.steps{padding-left:20px;margin:8px 0}ol.steps li{margin:4px 0}
 a{color:var(--acc2)}
 .qr{background:#fff;border-radius:12px;padding:8px;width:180px;flex:none}.qr svg{display:block;width:100%;height:auto}
-.phone{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}.phone>div{flex:1 1 220px}
+.phone{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}.phone>div{flex:1 1 220px}.phone>.qr{flex:0 0 200px}
 code{background:var(--bg);padding:2px 6px;border-radius:6px;overflow-wrap:anywhere;font-size:13px}
 @media (pointer:coarse){.desk-only{display:none}}
 @media (min-width:1000px){
@@ -315,7 +315,7 @@ code{background:var(--bg);padding:2px 6px;border-radius:6px;overflow-wrap:anywhe
  <button class="item" data-act="fav"><span id="shfavic"></span><span id="shfav">Add to favourites</span></button>
  <button class="item" data-act="rename">__EDIT__ Rename</button>
  <div id="renbox" hidden><input type="text" id="renin" aria-label="New name"><div class="row2"><button class="btn pri" id="rensave">Save name</button></div></div>
- <button class="item danger" data-act="del">__TRASH__ <span style="display:flex;flex-direction:column"><span id="shdel">Remove song</span><small id="shdelhint" style="color:var(--mute);font-size:12px;white-space:normal"></small></span></button>
+ <button class="item danger" data-act="del">__TRASH__ <span id="shdel">Remove song</span></button>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="undobar" role="status" aria-live="polite"><span id="undomsg"></span><button id="undobtn">Undo</button></div>
@@ -402,37 +402,35 @@ async function loadRepo(){if(!src){repoState='idle';renderSrc();renderLib();retu
   if(gone.size){const cur=queue[qpos];queue=queue.filter(q=>!gone.has(q.item));qpos=cur?queue.indexOf(cur):-1}
   const had=lib.some(x=>x.type==='repo');lib=lib.filter(x=>x.type!=='repo').concat(repoItems);
   if(!queue.length&&repoItems.length){queue=repoItems.map(x=>({qid:uid(),item:x.id,n:++seq,ctx:true}));if(shuffle)shuffleArr(queue);qpos=-1}
-  repoState='ok';save();renderAll();renderSrc();renderDev();if(had&&added)toast(`${added} new song${added>1?'s':''} in your repo`)}
+  repoState='ok';save();renderAll();renderSrc();renderDev();if(had&&added)toast(`${added} new song${added>1?'s':''}`)}
  catch(e){repoState='error';repoErr=e.message||'http';renderSrc();renderLib()}}
 function cleanRepoInput(v){return v.trim().replace(/^https?:\/\/github\.com\//i,'').replace(/\.git$/,'').replace(/\/+$/,'')}
 function renderSrc(){const box=$('#srcbox');
- const form=(msg)=>`${msg||'<p style="margin-top:0">Connect the private GitHub repo that holds your songs (in its <code>songs</code> folder). You do this once on one device. Other devices can be set up by scanning a QR code, with no typing.</p>'}
+ const form=(msg)=>`${msg||'<p style="margin-top:0">Connect the GitHub repo with your songs.</p>'}
   <label class="field"><span>Repo</span><input type="text" id="srcrepo" placeholder="your-name/your-repo" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(src?.repo||'')}"></label>
-  <label class="field"><span>Key (read-only access token)</span><input type="password" id="srckey" placeholder="github_pat_…" autocomplete="off" spellcheck="false"></label>
+  <label class="field"><span>Key</span><input type="password" id="srckey" placeholder="github_pat_…" autocomplete="off" spellcheck="false"></label>
   <div class="row2"><button class="btn pri" id="srcgo">Connect</button></div>
-  <details style="margin-top:12px"><summary style="cursor:pointer">How to make a key (2 minutes, on a computer)</summary><ol class="steps">
-   <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a> and sign in.</li>
-   <li>Name it <b>TuneBox</b>. Set <b>Expiration</b> to the longest option offered.</li>
-   <li>Under <b>Repository access</b>, choose <b>Only select repositories</b> and pick your songs repo.</li>
-   <li>Under <b>Permissions → Repository permissions</b>, set <b>Contents</b> to <b>Read-only</b>. Leave everything else as it is.</li>
-   <li>Click <b>Generate token</b>, copy it, and paste it above.</li></ol>
-   <p>The key can only read that one repo, and it stays on this device. You can delete it on GitHub anytime.</p></details>`;
+  <details style="margin-top:12px"><summary style="cursor:pointer">How to get a key</summary><ol class="steps">
+   <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">this GitHub page</a>.</li>
+   <li>Name it <b>TuneBox</b> and pick the longest expiration.</li>
+   <li>Repository access: <b>Only select repositories</b> → your songs repo.</li>
+   <li>Permissions: <b>Contents</b> → <b>Read-only</b>.</li>
+   <li><b>Generate token</b>, copy it, paste it above.</li></ol></details>`;
  if(!src){box.innerHTML=form();bindForm();return}
- const errs={key:'This key doesn’t work. It may have expired or been deleted. Make a new one and connect again.',missing:'Can’t find that repo, or the key isn’t allowed to read it. Check the name and the key’s repository access.',limit:'GitHub’s hourly limit was reached. Try again in a little while.',http:'Couldn’t reach GitHub. Check your internet connection.'};
+ const errs={key:'Key not working. Make a new one and connect again.',missing:'Repo not found, or the key can’t open it.',limit:'Too many requests. Try again later.',http:'No internet connection.'};
  if(repoState==='error'&&(repoErr==='key'||repoErr==='missing')){box.innerHTML=form(`<p class="bad" style="margin-top:0">${errs[repoErr]}</p>`);bindForm();return}
  const n=lib.filter(x=>x.type==='repo').length,hid=LS.get('hidden',[]);
- const status=repoState==='loading'?'Checking for songs…':repoState==='error'?`<span class="bad">${errs[repoErr]||errs.http}</span>`:`<span class="ok">Connected</span> · ${n} song${n===1?'':'s'}, streamed from GitHub`;
- box.innerHTML=`<p style="margin-top:0"><b style="color:var(--ink)">${esc(src.repo)}</b><br>${status}</p><p>Songs aren’t saved on this device. Each one streams when it plays. New songs you push to the repo’s <code>songs</code> folder show up the next time you open TuneBox.</p>
-  ${hid.length?`<p>${hid.length} removed song${hid.length>1?'s':''} hidden on this device. <button class="btn" id="srcrestore" style="margin-top:6px">Bring back removed songs</button></p>`:''}
-  <div class="row2"><button class="btn" id="srcref">Check for new songs</button><button class="btn" id="srcoff">Disconnect this device</button></div>`;
+ const status=repoState==='loading'?'Loading…':repoState==='error'?`<span class="bad">${errs[repoErr]||errs.http}</span>`:`<span class="ok">Connected</span> · ${n} song${n===1?'':'s'}`;
+ box.innerHTML=`<p style="margin-top:0"><b style="color:var(--ink)">${esc(src.repo)}</b><br>${status}</p>
+  <div class="row2"><button class="btn" id="srcref">Refresh</button>${hid.length?`<button class="btn" id="srcrestore">Bring back removed songs (${hid.length})</button>`:''}<button class="btn" id="srcoff">Disconnect</button></div>`;
  $('#srcref').onclick=loadRepo;
- if($('#srcrestore'))$('#srcrestore').onclick=()=>{cp('Brought back removed songs',true);LS.set('hidden',[]);toast('Bringing your songs back…');loadRepo()};
+ if($('#srcrestore'))$('#srcrestore').onclick=()=>{cp('Brought back removed songs',true);LS.set('hidden',[]);loadRepo()};
  let arm=false;$('#srcoff').onclick=e=>{if(!arm){arm=true;e.target.textContent='Tap again to disconnect';return}
   cp('Disconnected this device',true);keepOnly([]);const ids=new Set(lib.filter(x=>x.type==='repo').map(x=>x.id));if(active==='file')stopAll();
   const cur=queue[qpos];lib=lib.filter(x=>!ids.has(x.id));queue=queue.filter(q=>!ids.has(q.item));qpos=cur&&!ids.has(cur.item)?queue.indexOf(cur):-1;
-  src=null;LS.set('src',null);repoState='idle';save();renderAll();renderSrc();renderDev();showUndoBar('Disconnected. Your key was removed from this device.')}}
+  src=null;LS.set('src',null);repoState='idle';save();renderAll();renderSrc();renderDev();showUndoBar('Disconnected')}}
 function bindForm(){const go=()=>{const repo=cleanRepoInput($('#srcrepo').value),key=$('#srckey').value.trim();
-  if(!/^[\w.-]+\/[\w.-]+$/.test(repo))return toast('Enter the repo as your-name/repo-name');if(key.length<20)return toast('Paste the whole key');
+  if(!/^[\w.-]+\/[\w.-]+$/.test(repo))return toast('Enter it as name/repo');if(key.length<20)return toast('Paste the whole key');
   src={repo,key};LS.set('src',src);loadRepo()};
  $('#srcgo').onclick=go;$('#srckey').onkeydown=e=>{if(e.key==='Enter')go()}}
 const b64u=s=>btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -440,22 +438,21 @@ const unb64u=s=>decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,
 const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const isApp=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 function renderDev(){const box=$('#devbox');
- const home=isApp?'':`<p>To get a TuneBox app icon on a phone, use <b>Add to Home Screen</b>: the Share button on iPhone, or the ⋮ menu on Android.</p>`;
- if(!src||repoState==='error'&&(repoErr==='key'||repoErr==='missing')){box.innerHTML=`<p style="margin-top:0">Connect your songs above first. Then you can set up other devices with a QR code.</p>${home}`;return}
- box.innerHTML=`<p style="margin-top:0">Scan a QR code with your phone’s camera and TuneBox opens there, already connected. No typing, no GitHub.</p>
-  <div class="row2"><button class="btn pri" id="qrshow">Show setup QR code</button></div><div id="qrwrap"></div>${home}`;
+ if(!src||repoState==='error'&&(repoErr==='key'||repoErr==='missing')){box.innerHTML=`<p style="margin-top:0">Connect your songs first.</p>`;return}
+ box.innerHTML=`<p style="margin-top:0">Scan with your phone’s camera.</p>
+  <div class="row2"><button class="btn pri" id="qrshow">Show QR code</button></div><div id="qrwrap"></div>`;
  $('#qrshow').onclick=()=>{const url=location.origin+location.pathname+'#setup='+b64u(JSON.stringify({r:src.repo,k:src.key}));
-  $('#qrwrap').innerHTML=`<div class="phone" style="margin-top:14px"><div class="qr" id="qr"></div><div><p style="margin-top:0"><b style="color:var(--ink)">Keep this code private.</b> It contains your key, so anyone who scans it can play your songs. Don’t screenshot or share it.</p><p>On iPhone, after TuneBox opens, tap Share → <b>Add to Home Screen</b>, then open TuneBox from the new icon.</p><button class="btn" id="qrhide">Hide code</button></div></div>`;
-  if(window.qrcode){const q=qrcode(0,'L');q.addData(url);q.make();$('#qr').innerHTML=q.createSvgTag(4,2)}else $('#qr').outerHTML='<p class="bad">The QR code couldn’t load. Check your internet and try again.</p>';
+  $('#qrwrap').innerHTML=`<div class="phone" style="margin-top:14px"><div class="qr" id="qr"></div><div><p style="margin-top:0"><b style="color:var(--ink)">Keep it private.</b> Anyone who scans it can play your songs.</p><p>Then tap <b>Add to Home Screen</b> on your phone for an app icon.</p><button class="btn" id="qrhide">Hide code</button></div></div>`;
+  if(window.qrcode){const q=qrcode(0,'L');q.addData(url);q.make();$('#qr').innerHTML=q.createSvgTag(4,2)}else $('#qr').outerHTML='<p class="bad">QR code didn’t load. Try again.</p>';
   $('#qrhide').onclick=()=>{$('#qrwrap').innerHTML=''};$('#qrshow').hidden=true;setTimeout(()=>{if($('#qrwrap'))$('#qrwrap').innerHTML='';if($('#qrshow'))$('#qrshow').hidden=false},120000)}}
 function initSetupHash(){const m=location.hash.match(/^#setup=([\w-]+)$/);if(!m)return;
  try{const o=JSON.parse(unb64u(m[1]));if(!o||typeof o.r!=='string'||typeof o.k!=='string')throw 0;
   const same=src&&src.repo===o.r&&src.key===o.k;src={repo:o.r,key:o.k};LS.set('src',src);
   if(isIOS&&!isApp)setupMsg='ios';else{history.replaceState(null,'',location.pathname+location.search);if(!same)setupMsg='ok'}}
- catch{toast('That setup code didn’t work. Show a new one on your other device.')}}
+ catch{toast('That QR code didn’t work. Try a new one.')}}
 function renderBanner(){const b=$('#banner');
- b.innerHTML=setupMsg==='ios'?'<div class="banner"><b>You’re set up!</b> Now tap the Share button below, then <b>Add to Home Screen</b>. Open TuneBox from the new icon from now on.</div>'
-  :setupMsg==='ok'?'<div class="banner"><b>This device is set up.</b> Your songs are below. Tap any song to play.</div>':''}
+ b.innerHTML=setupMsg==='ios'?'<div class="banner"><b>You’re set up!</b> Tap Share → <b>Add to Home Screen</b>, then open TuneBox from the icon.</div>'
+  :setupMsg==='ok'?'<div class="banner"><b>You’re set up.</b> Tap a song to play.</div>':''}
 /* ---- adding music ---- */
 function ytId(s){s=s.trim();if(/^[\w-]{11}$/.test(s))return s;try{const u=new URL(s);if(u.hostname.endsWith('youtu.be'))return u.pathname.slice(1,12)||null;const v=u.searchParams.get('v');if(v)return v.slice(0,11);const m=u.pathname.match(/\/(?:shorts|embed|live|v)\/([\w-]{11})/);if(m)return m[1]}catch{}return null}
 function addYT(vid,title,by){let it=lib.find(x=>x.vid===vid);if(it)return it;it={id:uid(),type:'yt',vid,title:title||'YouTube video',by:by||'',fav:false};lib.unshift(it);if(!title)fetchTitle(it);return it}
@@ -470,13 +467,13 @@ function renderLib(){const items=visible(),cur=curItem();
  $('#libcount').textContent=lib.length?`${lib.length} song${lib.length>1?'s':''}${chip!=='all'||filt?` · ${items.length} shown`:''}`:'No songs yet';
  $$('.chip').forEach(c=>c.classList.toggle('on',c.dataset.c===chip));
  $('#songs').innerHTML=items.length?items.map(x=>`<li class="song ${x.id===cur?'on':''}" data-id="${x.id}">${cover(x)}<div class="t"><b>${x.id===cur?eqHTML:''}${esc(x.title)}</b><small>${x.fav?'<span class="fv">♥</span> ':''}${esc(sub(x))}</small></div><button class="ib more" aria-label="More options for ${esc(x.title)}">${ic('more')}</button></li>`).join('')
- :`<li class="empty">${lib.length?'Nothing matches.':src?(repoState==='loading'?'Loading your songs…':'No songs found in your repo’s <code>songs</code> folder yet.'):'Connect the GitHub repo that holds your songs and they’ll show up here.<br><br><button class="btn pri" data-go="add">Connect your songs</button>'}</li>`}
+ :`<li class="empty">${lib.length?'Nothing matches.':src?(repoState==='loading'?'Loading…':'No songs yet.'):'Connect your songs to see them here.<br><br><button class="btn pri" data-go="add">Connect</button>'}</li>`}
 
 /* ---- queue ---- */
 function renderQ(){const it=curIt();
  $('#qnow').innerHTML=it?`<li class="song on" data-open>${cover(it)}<div class="t"><b>${eqHTML}${esc(it.title)}</b><small>${esc(sub(it))}</small></div></li>`:'<li class="empty">Nothing playing</li>';
  const up=[];for(let i=qpos+1;i<queue.length;i++){const x=item(queue[i].item);if(x)up.push(`<li class="song q ${dragI===i?'drag':''}" data-i="${i}">${cover(x)}<div class="t"><b>${esc(x.title)}</b><small>${esc(sub(x))}</small></div><button class="ib rm" aria-label="Remove from queue">${ic('close')}</button><span class="ib handle" aria-label="Drag to reorder">${ic('drag')}</span></li>`)}
- $('#qup').innerHTML=up.join('')||'<li class="empty">Nothing up next. Tap a song, or use Add to queue.</li>';
+ $('#qup').innerHTML=up.join('')||'<li class="empty">Nothing up next</li>';
  $('#qcount').textContent=up.length?`· ${up.length}`:'';
  const h=[];for(let i=qpos-1;i>=0&&h.length<30;i--){const x=item(queue[i].item);if(x)h.push(`<li class="song" data-i="${i}">${cover(x)}<div class="t"><b>${esc(x.title)}</b><small>${esc(sub(x))}</small></div></li>`)}
  $('#qhist').innerHTML=h.join('')||'<li class="empty">Nothing yet</li>'}
@@ -491,13 +488,13 @@ function startContext(order){cp('Started a new song',true);/* order: list of ite
 function playFromList(id){const list=visible().map(x=>x.id),k=list.indexOf(id);
  if(shuffle){const others=list.filter(x=>x!==id);startContext([id,...others]);const up=queue.slice(qpos+1),man=up.filter(e=>!e.ctx);queue=queue.slice(0,qpos+1).concat(man,shuffleArr(up.filter(e=>e.ctx)));save();renderQ()}
  else startContext(k<0?[id]:list.slice(k))}
-function playAll(){const list=visible().map(x=>x.id);if(!list.length)return toast(src?'No songs to play':'Connect your songs in Add music first');
+function playAll(){const list=visible().map(x=>x.id);if(!list.length)return toast(src?'No songs to play':'Connect your songs first');
  if(shuffle){const first=list[Math.floor(Math.random()*list.length)];playFromList(first)}else startContext(list)}
 function enqueue(id,next,quiet){if(!quiet)cp(next?'Added to play next':'Added to queue',true);const e={qid:uid(),item:id,n:next?-(++seq):++seq,ctx:false};
  let at=qpos+1;if(!next)while(at<queue.length&&!queue[at].ctx)at++;
  queue.splice(at,0,e);save();renderQ();if(!quiet)toast(next?'Plays next':'Added to queue');if(qpos<0&&queue.length===1)renderPlayer()}
 function setShuffle(on){cp(on?'Turned shuffle on':'Turned shuffle off',true);shuffle=on;const up=queue.slice(qpos+1),man=up.filter(e=>!e.ctx),ctx=up.filter(e=>e.ctx);
- if(on)shuffleArr(ctx);else ctx.sort((a,b)=>a.n-b.n);queue=queue.slice(0,qpos+1).concat(man,ctx);save();renderQ();renderPlayer();toast(on?'Shuffle on: songs after the one you tap play in random order':'Shuffle off: songs play in list order')}
+ if(on)shuffleArr(ctx);else ctx.sort((a,b)=>a.n-b.n);queue=queue.slice(0,qpos+1).concat(man,ctx);save();renderQ();renderPlayer();toast(on?'Shuffle on':'Shuffle off')}
 function move(from,to){if(to<0||to>=queue.length||from===to)return;const[e]=queue.splice(from,1);queue.splice(to,0,e);if(qpos===from)qpos=to;else if(from<qpos&&to>=qpos)qpos--;else if(from>qpos&&to<=qpos)qpos++;save()}
 function rmQ(i){cp('Removed from the queue');const wasCur=i===qpos;queue.splice(i,1);if(i<qpos)qpos--;else if(wasCur){qpos=i-1;if(i<queue.length)return playAt(i);stopAll()}save();renderAll()}
 
@@ -520,9 +517,9 @@ async function playAt(i){
   const token=++playToken,nx=queue[qpos+1]&&item(queue[qpos+1].item),nsha=nx&&nx.type==='repo'?nx.sha:null;
   keepOnly([it.sha,nsha]);loadingSha=it.sha;showLoading(0);updBtn();
   let url;try{url=await fetchSong(it)}catch(e){if(token!==playToken)return;loadingSha=null;renderPlayer();if(e.name==='AbortError')return;
-   if(e.message==='key'){repoState='error';repoErr='key';renderSrc();toast('Your key stopped working. Reconnect in Add music.');return}
-   if(e.message==='limit'){toast('GitHub’s hourly limit was reached. Try again in a little while.');return}
-   if(!navigator.onLine){toast('You’re offline. Songs need internet to play.');return}
+   if(e.message==='key'){repoState='error';repoErr='key';renderSrc();toast('Key not working. Reconnect in Add music.');return}
+   if(e.message==='limit'){toast('Too many requests. Try again later.');return}
+   if(!navigator.onLine){toast('You’re offline');return}
    toast('Couldn’t load that song. Skipping.');setTimeout(()=>{if(token===playToken)next()},1500);return}
   if(token!==playToken)return;loadingSha=null;renderPlayer();
   audio.src=url;audio.volume=vol/100;try{await audio.play()}catch{toast('Tap play to start')}
@@ -580,7 +577,7 @@ let sheetId=null,delArm=false;
 function openSheet(id){const x=item(id);if(!x)return;sheetId=id;delArm=false;
  $('#shhead').innerHTML=cover(x)+`<div class="t"><b>${esc(x.title)}</b><small>${esc(sub(x))}</small></div>`;
  $('#shfav').textContent=x.fav?'Remove from favourites':'Add to favourites';$('#shfavic').innerHTML=ic(x.fav?'heart':'heart0');
- $('#shdel').textContent='Remove song';$('#shdelhint').textContent=x.type==='repo'?'From your music on this device. The file stays in your repo.':'From your music on this device.';$('#shunq').hidden=!queue.some((q,i)=>i>qpos&&q.item===id);$('#renbox').hidden=true;openOv('sheet')}
+ $('#shdel').textContent='Remove song';$('#shunq').hidden=!queue.some((q,i)=>i>qpos&&q.item===id);$('#renbox').hidden=true;openOv('sheet')}
 function removeItem(id){const it=item(id);if(!it)return;cp(`Removed “${it.title}”`);const cur=queue[qpos],before=queue.slice(0,Math.max(qpos+1,0)).filter(q=>q.item!==id).length;
  lib=lib.filter(x=>x.id!==id);queue=queue.filter(q=>q.item!==id);
  if(it.type==='repo'){const h=LS.get('hidden',[]);h.push(it.path);LS.set('hidden',h)}
@@ -637,7 +634,7 @@ document.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(document
 
 /* ---- add view ---- */
 $('#addlinks').onclick=()=>addLinks(false);$('#addplay').onclick=()=>addLinks(true);
-const keyNote=()=>$('#keynote').textContent=apiKey?'Results show up here.':'Search opens YouTube in a new tab. Copy the song’s link and paste it above.';
+const keyNote=()=>$('#keynote').textContent=apiKey?'':'Opens YouTube. Copy a song’s link and paste it above.';
 $('#key').value=apiKey;keyNote();
 $('#savekey').onclick=()=>{apiKey=$('#key').value.trim();LS.set('key',apiKey);keyNote();toast(apiKey?'Key saved':'Key removed')};
 $('#sform').onsubmit=async e=>{e.preventDefault();const q=$('#sq').value.trim();if(!q)return;
