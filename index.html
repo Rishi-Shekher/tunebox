@@ -182,7 +182,7 @@ body:not(.playing) .eq i{animation-play-state:paused}
  </style>
  <aside class="pane view" id="v-queue" aria-label="Queue">
   <h1>Queue</h1>
-  <div class="qtools"><button class="btn" id="qshuf">__SHUF__ Shuffle up next</button><button class="btn" id="qclear">Clear up next</button></div>
+  <div class="qtools"><button class="btn" id="qshuf">__SHUF__ Shuffle up next</button><button class="btn" id="qclear">Clear up next</button><button class="btn" id="qfill">__ADD__ Fill up next</button><button class="btn" id="qundo" hidden>Undo</button></div>
   <div class="qsec">Now playing</div>
   <ul id="qnow"></ul>
   <div class="qsec">Up next <span id="qcount"></span></div>
@@ -269,6 +269,9 @@ body:not(.playing) .eq i{animation-play-state:paused}
 #renbox{padding:6px 10px 10px}
 #toast{position:fixed;left:50%;bottom:calc(var(--tab) + var(--mini) + var(--safe) + 18px);transform:translate(-50%,10px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none;z-index:60;max-width:90vw;font-weight:600;font-size:14px;text-align:center}
 #toast.show{opacity:1;transform:translate(-50%,0)}
+#undobar{position:fixed;left:50%;bottom:calc(var(--tab) + var(--mini) + var(--safe) + 18px);transform:translate(-50%,10px);background:var(--ink);color:var(--bg);padding:6px 6px 6px 16px;border-radius:12px;opacity:0;transition:.2s;pointer-events:none;z-index:61;display:flex;align-items:center;gap:14px;max-width:92vw;font-weight:600;font-size:14px;box-shadow:0 8px 24px #0008}
+#undobar.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#undobtn{color:#c2364f;font-weight:800;padding:10px 12px;border-radius:8px;min-height:40px}#undobtn:active{background:#0001}
 .warn{background:#3b2a12;color:#ffd99a;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:14px}
 .banner{background:#ff6b4a22;border:1px solid #ff6b4a55;color:var(--ink);border-radius:14px;padding:12px 14px;margin:4px 0 14px;font-size:14px}
 .field{display:block;margin:10px 0 0}.field span{display:block;font-size:13px;font-weight:600;color:var(--ink);margin-bottom:5px}
@@ -294,7 +297,7 @@ code{background:var(--bg);padding:2px 6px;border-radius:6px;overflow-wrap:anywhe
  .dplay{width:40px;height:40px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;margin:0 6px}
  .dbar{display:flex;align-items:center;gap:10px;width:100%;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
  .dvol{align-items:center;gap:8px;flex:0 1 180px;color:var(--mute)}
- #toast{bottom:104px}
+ #toast,#undobar{bottom:104px}
  .chips{margin:0 0 10px;padding:0}
  .sheet{left:50%;right:auto;width:420px;bottom:50%;transform:translate(-50%,60%);opacity:0;pointer-events:none;border-radius:18px;transition:.2s}
  .sheet.on{transform:translate(-50%,50%);opacity:1;pointer-events:auto}
@@ -315,6 +318,7 @@ code{background:var(--bg);padding:2px 6px;border-radius:6px;overflow-wrap:anywhe
  <button class="item danger" data-act="del">__TRASH__ <span style="display:flex;flex-direction:column"><span id="shdel">Remove song</span><small id="shdelhint" style="color:var(--mute);font-size:12px;white-space:normal"></small></span></button>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
+<div id="undobar" role="status" aria-live="polite"><span id="undomsg"></span><button id="undobtn">Undo</button></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script>
@@ -339,7 +343,19 @@ if(!LS.get('shufdefault',false)){shuffle=true;LS.set('shufdefault',true);LS.set(
 queue=queue.filter(e=>e&&e.item);queue.forEach(e=>{if(e.n==null)e.n=++seq;if(e.ctx==null)e.ctx=false});
 if(qpos>=queue.length)qpos=queue.length-1;
 const save=()=>{LS.set('lib',lib);LS.set('queue',queue);LS.set('qpos',qpos);LS.set('repeat',repeat);LS.set('shuffle',shuffle);LS.set('vol',vol);LS.set('seq',seq)};
-let tt;const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2200)};
+let tt;const toast=m=>{$('#undobar').classList.remove('show');const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2200)};
+/* ---- undo: every change to your music or queue can be reversed ---- */
+const undoStack=[];let ubT;
+const snapshot=()=>JSON.stringify({lib,queue,qpos,hidden:LS.get('hidden',[]),src,shuffle});
+function showUndoBar(msg){$('#toast').classList.remove('show');$('#undomsg').textContent=msg;$('#undobar').classList.add('show');clearTimeout(ubT);ubT=setTimeout(()=>$('#undobar').classList.remove('show'),7000)}
+function pushUndo(label,snap,quiet){undoStack.push({label,s:snap});if(undoStack.length>40)undoStack.shift();updUndo();if(!quiet)showUndoBar(label)}
+function cp(label,quiet){pushUndo(label,snapshot(),quiet)}
+function updUndo(){const b=document.getElementById('qundo');if(!b)return;const u=undoStack[undoStack.length-1];b.hidden=!u;if(u)b.textContent='Undo: '+u.label}
+function undo(){const u=undoStack.pop();if(!u)return toast('Nothing to undo');$('#undobar').classList.remove('show');
+ const o=JSON.parse(u.s),before=curItem(),srcWas=JSON.stringify(src),wasOn=!!active;
+ lib=o.lib;queue=o.queue;qpos=o.qpos;LS.set('hidden',o.hidden);shuffle=o.shuffle;src=o.src;LS.set('src',src);save();
+ if(curItem()!==before){if(curItem()&&wasOn)playAt(qpos);else if(!curItem())stopAll()}
+ renderAll();renderSrc();renderDev();updUndo();if(JSON.stringify(src)!==srcWas&&src)loadRepo();toast('Undone: '+u.label)}
 const item=id=>lib.find(x=>x.id===id);
 const curItem=()=>queue[qpos]?.item;
 const curIt=()=>item(curItem());
@@ -410,11 +426,11 @@ function renderSrc(){const box=$('#srcbox');
   ${hid.length?`<p>${hid.length} removed song${hid.length>1?'s':''} hidden on this device. <button class="btn" id="srcrestore" style="margin-top:6px">Bring back removed songs</button></p>`:''}
   <div class="row2"><button class="btn" id="srcref">Check for new songs</button><button class="btn" id="srcoff">Disconnect this device</button></div>`;
  $('#srcref').onclick=loadRepo;
- if($('#srcrestore'))$('#srcrestore').onclick=()=>{LS.set('hidden',[]);toast('Bringing your songs back…');loadRepo()};
+ if($('#srcrestore'))$('#srcrestore').onclick=()=>{cp('Brought back removed songs',true);LS.set('hidden',[]);toast('Bringing your songs back…');loadRepo()};
  let arm=false;$('#srcoff').onclick=e=>{if(!arm){arm=true;e.target.textContent='Tap again to disconnect';return}
-  keepOnly([]);const ids=new Set(lib.filter(x=>x.type==='repo').map(x=>x.id));if(active==='file')stopAll();
+  cp('Disconnected this device',true);keepOnly([]);const ids=new Set(lib.filter(x=>x.type==='repo').map(x=>x.id));if(active==='file')stopAll();
   const cur=queue[qpos];lib=lib.filter(x=>!ids.has(x.id));queue=queue.filter(q=>!ids.has(q.item));qpos=cur&&!ids.has(cur.item)?queue.indexOf(cur):-1;
-  src=null;LS.set('src',null);repoState='idle';save();renderAll();renderSrc();renderDev();toast('Disconnected. Your key was removed from this device.')}}
+  src=null;LS.set('src',null);repoState='idle';save();renderAll();renderSrc();renderDev();showUndoBar('Disconnected. Your key was removed from this device.')}}
 function bindForm(){const go=()=>{const repo=cleanRepoInput($('#srcrepo').value),key=$('#srckey').value.trim();
   if(!/^[\w.-]+\/[\w.-]+$/.test(repo))return toast('Enter the repo as your-name/repo-name');if(key.length<20)return toast('Paste the whole key');
   src={repo,key};LS.set('src',src);loadRepo()};
@@ -467,7 +483,7 @@ function renderQ(){const it=curIt();
 function renderAll(){renderLib();renderQ();renderPlayer()}
 
 function trimHistory(){const cut=qpos-60;if(cut>0){queue.splice(0,cut);qpos-=cut}}
-function startContext(order){/* order: list of item ids; first plays now, rest follow */
+function startContext(order){cp('Started a new song',true);/* order: list of item ids; first plays now, rest follow */
  const hist=queue.slice(0,qpos+1),manual=queue.slice(qpos+1).filter(e=>!e.ctx);
  const ctx=order.map(id=>({qid:uid(),item:id,n:++seq,ctx:true}));
  const now=ctx.shift();let rest=ctx;
@@ -477,13 +493,13 @@ function playFromList(id){const list=visible().map(x=>x.id),k=list.indexOf(id);
  else startContext(k<0?[id]:list.slice(k))}
 function playAll(){const list=visible().map(x=>x.id);if(!list.length)return toast(src?'No songs to play':'Connect your songs in Add music first');
  if(shuffle){const first=list[Math.floor(Math.random()*list.length)];playFromList(first)}else startContext(list)}
-function enqueue(id,next,quiet){const e={qid:uid(),item:id,n:next?-(++seq):++seq,ctx:false};
+function enqueue(id,next,quiet){if(!quiet)cp(next?'Added to play next':'Added to queue',true);const e={qid:uid(),item:id,n:next?-(++seq):++seq,ctx:false};
  let at=qpos+1;if(!next)while(at<queue.length&&!queue[at].ctx)at++;
  queue.splice(at,0,e);save();renderQ();if(!quiet)toast(next?'Plays next':'Added to queue');if(qpos<0&&queue.length===1)renderPlayer()}
-function setShuffle(on){shuffle=on;const up=queue.slice(qpos+1),man=up.filter(e=>!e.ctx),ctx=up.filter(e=>e.ctx);
+function setShuffle(on){cp(on?'Turned shuffle on':'Turned shuffle off',true);shuffle=on;const up=queue.slice(qpos+1),man=up.filter(e=>!e.ctx),ctx=up.filter(e=>e.ctx);
  if(on)shuffleArr(ctx);else ctx.sort((a,b)=>a.n-b.n);queue=queue.slice(0,qpos+1).concat(man,ctx);save();renderQ();renderPlayer();toast(on?'Shuffle on: songs after the one you tap play in random order':'Shuffle off: songs play in list order')}
 function move(from,to){if(to<0||to>=queue.length||from===to)return;const[e]=queue.splice(from,1);queue.splice(to,0,e);if(qpos===from)qpos=to;else if(from<qpos&&to>=qpos)qpos--;else if(from>qpos&&to<=qpos)qpos++;save()}
-function rmQ(i){const wasCur=i===qpos;queue.splice(i,1);if(i<qpos)qpos--;else if(wasCur){qpos=i-1;if(i<queue.length)return playAt(i);stopAll()}save();renderAll()}
+function rmQ(i){cp('Removed from the queue');const wasCur=i===qpos;queue.splice(i,1);if(i<qpos)qpos--;else if(wasCur){qpos=i-1;if(i<queue.length)return playAt(i);stopAll()}save();renderAll()}
 
 /* ---- playback ---- */
 const audio=new Audio();audio.preload='auto';let yt=null,ytReady=false,active=null,pendingYT=null,objURL=null;
@@ -565,19 +581,19 @@ function openSheet(id){const x=item(id);if(!x)return;sheetId=id;delArm=false;
  $('#shhead').innerHTML=cover(x)+`<div class="t"><b>${esc(x.title)}</b><small>${esc(sub(x))}</small></div>`;
  $('#shfav').textContent=x.fav?'Remove from favourites':'Add to favourites';$('#shfavic').innerHTML=ic(x.fav?'heart':'heart0');
  $('#shdel').textContent='Remove song';$('#shdelhint').textContent=x.type==='repo'?'From your music on this device. The file stays in your repo.':'From your music on this device.';$('#shunq').hidden=!queue.some((q,i)=>i>qpos&&q.item===id);$('#renbox').hidden=true;openOv('sheet')}
-function removeItem(id){const it=item(id);if(!it)return;const cur=queue[qpos],before=queue.slice(0,Math.max(qpos+1,0)).filter(q=>q.item!==id).length;
+function removeItem(id){const it=item(id);if(!it)return;cp(`Removed “${it.title}”`);const cur=queue[qpos],before=queue.slice(0,Math.max(qpos+1,0)).filter(q=>q.item!==id).length;
  lib=lib.filter(x=>x.id!==id);queue=queue.filter(q=>q.item!==id);
  if(it.type==='repo'){const h=LS.get('hidden',[]);h.push(it.path);LS.set('hidden',h)}
- if(cur&&cur.item===id){stopAll();qpos=before-1}else qpos=cur?queue.indexOf(cur):-1;save();renderAll();renderSrc();toast(it.type==='repo'?'Removed. To bring it back: Add music → Your songs.':'Removed')}
+ if(cur&&cur.item===id){stopAll();qpos=before-1}else qpos=cur?queue.indexOf(cur):-1;save();renderAll();renderSrc()}
 $('#sheet').onclick=e=>{const b=e.target.closest('[data-act]');if(!b)return;const id=sheetId,x=item(id);if(!x)return;const a=b.dataset.act;
  if(a==='play'){closeOv();queue.splice(qpos+1,0,{qid:uid(),item:id,n:-(++seq),ctx:false});playAt(qpos+1)}
  else if(a==='next'){closeOv();enqueue(id,true)}
  else if(a==='queue'){closeOv();enqueue(id,false)}
- else if(a==='fav'){x.fav=!x.fav;save();renderAll();closeOv();toast(x.fav?'Added to favourites':'Removed from favourites')}
+ else if(a==='fav'){cp(x.fav?'Removed from favourites':'Added to favourites');x.fav=!x.fav;save();renderAll();closeOv()}
  else if(a==='rename'){$('#renbox').hidden=false;$('#renin').value=x.title;$('#renin').focus()}
- else if(a==='unq'){closeOv();const n=queue.filter((q,i)=>i>qpos&&q.item===id).length;queue=queue.filter((q,i)=>!(i>qpos&&q.item===id));save();renderAll();toast(n>1?`Removed ${n} times from the queue`:'Removed from the queue')}
+ else if(a==='unq'){closeOv();const n=queue.filter((q,i)=>i>qpos&&q.item===id).length;cp(n>1?`Removed ${n} copies from the queue`:'Removed from the queue');queue=queue.filter((q,i)=>!(i>qpos&&q.item===id));save();renderAll()}
  else if(a==='del'){if(!delArm){delArm=true;$('#shdel').textContent='Tap again to remove';return}closeOv();removeItem(id)}};
-$('#rensave').onclick=()=>{const x=item(sheetId),v=$('#renin').value.trim();if(x&&v){x.title=v;x.renamed=true;save();renderAll()}closeOv()};
+$('#rensave').onclick=()=>{const x=item(sheetId),v=$('#renin').value.trim();closeOv();if(x&&v&&v!==x.title){cp(`Renamed to “${v}”`);x.title=v;x.renamed=true;save();renderAll()}};
 $('#renin').onkeydown=e=>{if(e.key==='Enter')$('#rensave').click()};
 
 /* ---- list events ---- */
@@ -587,14 +603,20 @@ $('#songs').addEventListener('contextmenu',e=>{const li=e.target.closest('li[dat
 $('#qnow').onclick=e=>{if(e.target.closest('[data-open]'))openOv('full')};
 $('#qhist').onclick=e=>{const li=e.target.closest('li[data-i]');if(li)playAt(+li.dataset.i)};
 $('#qup').onclick=e=>{const li=e.target.closest('li[data-i]');if(!li||e.target.closest('.handle'))return;const i=+li.dataset.i;if(e.target.closest('.rm'))return rmQ(i);playAt(i)};
-$('#qup').addEventListener('pointerdown',e=>{const h=e.target.closest('.handle');if(!h)return;e.preventDefault();dragI=+h.closest('li').dataset.i;try{$('#qup').setPointerCapture(e.pointerId)}catch{}renderQ()});
+$('#qup').addEventListener('pointerdown',e=>{const h=e.target.closest('.handle');if(!h)return;e.preventDefault();dragI=+h.closest('li').dataset.i;dragSnap=snapshot();dragOrder=queue.map(q=>q.qid).join();try{$('#qup').setPointerCapture(e.pointerId)}catch{}renderQ()});
 $('#qup').addEventListener('pointermove',e=>{if(dragI==null)return;
  if(e.clientY>innerHeight-130)scrollBy(0,10);else if(e.clientY<90)scrollBy(0,-10);
  const el=document.elementFromPoint(e.clientX,e.clientY)?.closest('#qup li[data-i]');if(!el)return;const t=+el.dataset.i;if(t!==dragI&&t>qpos){move(dragI,t);dragI=t;renderQ()}});
-const endDrag=()=>{if(dragI==null)return;dragI=null;renderQ()};
+let dragSnap=null,dragOrder='';const endDrag=()=>{if(dragI==null)return;dragI=null;if(queue.map(q=>q.qid).join()!==dragOrder)pushUndo('Moved a song',dragSnap);renderQ()};
 $('#qup').addEventListener('pointerup',endDrag);$('#qup').addEventListener('pointercancel',endDrag);
-$('#qshuf').onclick=()=>{const up=queue.slice(qpos+1);if(up.length<2)return toast('Nothing to shuffle');queue=queue.slice(0,qpos+1).concat(shuffleArr(up));save();renderQ();toast('Shuffled up next')};
-$('#qclear').onclick=()=>{if(qpos+1>=queue.length)return;queue=queue.slice(0,qpos+1);save();renderAll();toast('Cleared up next')};
+$('#qshuf').onclick=()=>{const up=queue.slice(qpos+1);if(up.length<2)return toast('Nothing to shuffle');cp('Shuffled up next',true);queue=queue.slice(0,qpos+1).concat(shuffleArr(up));save();renderQ();showUndoBar('Shuffled up next')};
+$('#qclear').onclick=()=>{if(qpos+1>=queue.length)return toast('Up next is already empty');cp(`Cleared ${queue.length-qpos-1} songs from up next`);queue=queue.slice(0,qpos+1);save();renderAll()};
+$('#qfill').onclick=()=>{const upIds=new Set(queue.slice(qpos+1).map(e=>e.item)),cur=curItem();
+ const pool=shuffleArr(lib.filter(x=>x.id!==cur&&!upIds.has(x.id)).map(x=>x.id));
+ if(!pool.length)return toast(lib.length?'Up next already has every song':'No songs to add yet');
+ cp(`Added ${pool.length} random song${pool.length>1?'s':''} to up next`);
+ queue=queue.concat(pool.map(id=>({qid:uid(),item:id,n:++seq,ctx:true})));save();renderAll()};
+$('#qundo').onclick=undo;$('#undobtn').onclick=undo;
 
 /* ---- controls ---- */
 $$('.pp').forEach(b=>b.onclick=e=>{e.stopPropagation();toggle()});
@@ -602,7 +624,7 @@ for(const s of ['#mnext','#fnext','#dnext'])$(s).onclick=e=>{e.stopPropagation()
 for(const s of ['#fprev','#dprev'])$(s).onclick=prev;
 for(const s of ['#fshuf','#dshuf','#lshuf'])$(s).onclick=()=>setShuffle(!shuffle);
 for(const s of ['#frep','#drep'])$(s).onclick=()=>{repeat={off:'all',all:'one',one:'off'}[repeat];save();renderPlayer();toast('Repeat: '+({off:'off',all:'all songs',one:'this song'}[repeat]))};
-for(const s of ['#mheart','#fheart'])$(s).onclick=e=>{e.stopPropagation();const it=curIt()||(queue[0]&&item(queue[0].item));if(!it)return;it.fav=!it.fav;save();renderAll();toast(it.fav?'Added to favourites':'Removed from favourites')};
+for(const s of ['#mheart','#fheart'])$(s).onclick=e=>{e.stopPropagation();const it=curIt()||(queue[0]&&item(queue[0].item));if(!it)return;cp(it.fav?'Removed from favourites':'Added to favourites');it.fav=!it.fav;save();renderAll()};
 $('#playall').onclick=playAll;
 for(const s of ['#fseek','#dseek']){const el=$(s);el.oninput=()=>{seeking=true;el.style.setProperty('--p',(el.value/el.max*100)+'%');$('#fcur').textContent=$('#dcur').textContent=fmt(+el.value)};el.onchange=()=>{seekTo(+el.value);seeking=false}}
 {const v=$('#vol');v.value=vol;v.style.setProperty('--p',vol+'%');v.oninput=()=>{vol=+v.value;v.style.setProperty('--p',vol+'%');audio.volume=vol/100;if(ytReady)yt.setVolume(vol);save()}}
@@ -610,6 +632,7 @@ $$('.chip').forEach(c=>c.onclick=()=>{chip=c.dataset.c;renderLib()});
 $('#filter').oninput=e=>{filt=e.target.value;renderLib()};
 $('#sort').value=sortBy;$('#sort').onchange=e=>{sortBy=e.target.value;LS.set('sort',sortBy);renderLib()};
 document.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();return undo()}
  if(e.code==='Space'&&document.activeElement.tagName!=='BUTTON'){e.preventDefault();toggle()}else if(e.key==='Escape')closeOv()});
 
 /* ---- add view ---- */
@@ -627,7 +650,7 @@ $('#res').onclick=e=>{const li=e.target.closest('li[data-vid]');if(!li)return;co
  if(!b){queue.splice(qpos+1,0,{qid:uid(),item:it.id,n:-(++seq),ctx:false});playAt(qpos+1)}else if(b.dataset.a==='q')enqueue(it.id,false);else toast('Added to your music')};
 $('#export').onclick=()=>{const data={app:'TuneBox',version:3,hidden:LS.get('hidden',[]),library:lib.map(({type,vid,path,title,by,fav,renamed})=>({type,vid,path,title,by,fav,renamed}))};
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}));a.download='tunebox-backup.json';document.body.append(a);a.click();a.remove();toast('Backup saved to your downloads')};
-$('#import').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const o=JSON.parse(await f.text());if(!Array.isArray(o.library))throw 0;let n=0;
+$('#import').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const o=JSON.parse(await f.text());if(!Array.isArray(o.library))throw 0;cp('Loaded a backup',true);let n=0;
  for(const x of o.library){let it=null;if(x.type==='yt'&&/^[\w-]{11}$/.test(x.vid||''))it=addYT(x.vid,x.title,x.by);
   else if(x.type==='repo'&&x.path)it=lib.find(y=>y.type==='repo'&&y.path===x.path);
   if(it){if(x.fav)it.fav=true;if(x.renamed&&x.title){it.title=String(x.title);it.renamed=true}n++}}
